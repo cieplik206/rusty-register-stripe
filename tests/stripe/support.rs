@@ -401,14 +401,15 @@ impl<'a> Shopper<'a> {
             .await
     }
 
+    /// Submits the order, as the checkout's last step does.
+    pub async fn submit_order(&self, token: Option<&str>) -> TestResponse {
+        let url = routes::url("shop.checkout.onepage.orders.store", vec![]).unwrap();
+        self.post_json(&url, with_token(json!({}), token)).await
+    }
+
     /// Places the order; returns where checkout sends the shopper.
     pub async fn place_order(&self, token: Option<&str>) -> laravel::Result<String> {
-        let response = self
-            .post_json(
-                &routes::url("shop.checkout.onepage.orders.store", vec![])?,
-                with_token(json!({}), token),
-            )
-            .await;
+        let response = self.submit_order(token).await;
         response.assert_ok();
 
         Ok(response.json()["data"]["redirect_url"]
@@ -416,6 +417,29 @@ impl<'a> Shopper<'a> {
             .unwrap_or_default()
             .to_owned())
     }
+}
+
+/// Each of `methods` is refused as the cart's payment, and the order submitted without one is not
+/// placed: no order, no Stripe payment.
+pub async fn refused_without_an_order(shopper: &Shopper<'_>, methods: &[&str]) -> laravel::Result<()> {
+    let orders = Order::query().count().await?;
+    let payments = StripePayment::query().count().await?;
+
+    for method in methods {
+        shopper.choose(method, None).await.assert_status(403);
+    }
+
+    let response = shopper.submit_order(None).await;
+    response.assert_status(500);
+    assert!(
+        !response.json()["message"].as_str().unwrap_or_default().is_empty(),
+        "checkout says why: {}",
+        response.text()
+    );
+    assert_eq!(Order::query().count().await?, orders, "no order is placed");
+    assert_eq!(StripePayment::query().count().await?, payments, "no payment is opened");
+
+    Ok(())
 }
 
 fn with_token(mut body: Value, token: Option<&str>) -> Value {

@@ -8,6 +8,7 @@ use rusty_register::support::core::{self, config};
 use rusty_register::support::routes;
 use serde_json::{Value, json};
 
+use crate::counter::{self, beside_stripe};
 use crate::mock::{STRIPE, TEST_KEY, WEBHOOK_SECRET};
 use crate::support::{Shopper, enabled, order_with, product, save_setting, sell_in, session_of};
 
@@ -53,22 +54,41 @@ async fn rows(code: &str) -> laravel::Result<Vec<(Option<String>, Option<String>
     Ok(rows)
 }
 
-#[laravel::test(app = enabled)]
-async fn the_section_is_added_once_beside_the_other_payment_methods(_app: Application) -> laravel::Result<()> {
-    let items = config::get("core").and_then(Value::as_array).expect("config('core')");
-    let keys: Vec<&str> = items.iter().filter_map(|item| item["key"].as_str()).collect();
+/// The keys of `config('core')`'s sections, in order.
+fn keys(items: &[Value]) -> Vec<String> {
+    items
+        .iter()
+        .filter_map(|item| item["key"].as_str().map(str::to_owned))
+        .collect()
+}
 
-    assert_eq!(
-        keys.iter()
-            .filter(|key| **key == "sales.payment_methods.stripe")
-            .count(),
-        1
-    );
+#[laravel::test(app = enabled)]
+async fn the_section_is_added_once_and_every_section_of_the_core_stays(app: Application) -> laravel::Result<()> {
+    let items = config::get("core").and_then(Value::as_array).expect("config('core')");
+
+    // The core's own sections, as it ships them: the plugin adds its section and changes no other.
+    let path = app.config().app.resource_path("data/config/core.json");
+    let shipped: Vec<Value> = serde_json::from_str(&std::fs::read_to_string(path)?)?;
+    let shipped_keys = keys(&shipped);
+    assert!(shipped_keys.iter().any(|key| key == "sales.payment_methods"));
     assert!(
-        keys.contains(&"sales.payment_methods.cashondelivery"),
-        "the other sections stay"
+        !shipped_keys.iter().any(|key| key.starts_with("sales.payment_methods.")),
+        "the core declares no method's section: {shipped_keys:?}"
     );
-    assert!(keys.contains(&"sales.payment_methods.paypal_standard"));
+
+    let mut expected = shipped_keys.clone();
+    expected.push("sales.payment_methods.stripe".to_owned());
+    let mut added = keys(items);
+    added.sort();
+    expected.sort();
+    assert_eq!(added, expected, "the section once, beside the core's sections");
+    for section in &shipped {
+        let kept = items
+            .iter()
+            .find(|item| item["key"] == section["key"])
+            .expect("the core's section stays");
+        assert_eq!(kept, section, "unchanged");
+    }
 
     let field = config::field("sales.payment_methods.stripe.title").expect("the field is declared");
     assert_eq!(field["channel_based"], true);
@@ -80,7 +100,20 @@ async fn the_section_is_added_once_beside_the_other_payment_methods(_app: Applic
     Ok(())
 }
 
-#[laravel::test(app = enabled)]
+#[laravel::test(app = beside_stripe)]
+async fn the_section_sits_beside_another_packages_section(_app: Application) -> laravel::Result<()> {
+    let items = config::get("core").and_then(Value::as_array).expect("config('core')");
+    let keys = keys(items);
+
+    for key in ["sales.payment_methods", "sales.payment_methods.stripe", counter::KEY] {
+        assert_eq!(keys.iter().filter(|existing| *existing == key).count(), 1, "{key} once");
+    }
+    assert!(config::field("sales.payment_methods.stripe.title").is_some());
+    assert!(config::field(&format!("{}.title", counter::KEY)).is_some());
+    Ok(())
+}
+
+#[laravel::test(app = beside_stripe)]
 async fn the_admin_sees_the_section_and_never_a_saved_key(app: Application) -> laravel::Result<()> {
     save_setting("sandbox", "1").await?;
     save_setting("api_test_key", "sk_test_saved_in_the_panel_000000").await?;
@@ -91,10 +124,7 @@ async fn the_admin_sees_the_section_and_never_a_saved_key(app: Application) -> l
     let html = page.text();
 
     assert!(html.contains("sales.payment_methods.stripe"), "the section is listed");
-    assert!(
-        html.contains("sales.payment_methods.cashondelivery"),
-        "beside the core's methods"
-    );
+    assert!(html.contains(counter::KEY), "beside the other package's method");
     assert!(
         !html.contains("sk_test_saved_in_the_panel"),
         "a saved key is never sent to the browser"
@@ -181,12 +211,13 @@ async fn saving_keeps_the_codes_channels_and_locales(app: Application) -> larave
     Ok(())
 }
 
-#[laravel::test(app = enabled)]
+#[laravel::test(app = beside_stripe)]
 async fn the_section_is_validated_as_before(app: Application) -> laravel::Result<()> {
     let session = admin().await?;
 
-    // The title's rule behaves exactly as for the core's own methods (the core resolves
-    // `required_if:active,1` against the request's root, as Bagisto does).
+    // The title's rule behaves exactly as for the core's former own methods, whose section the
+    // counter of the tests keeps (the core resolves `required_if:active,1` against the request's
+    // root, as Bagisto does).
     let blank_title = |method: &str| {
         json!({
             "locale": "en",
@@ -197,7 +228,7 @@ async fn the_section_is_validated_as_before(app: Application) -> laravel::Result
     let core_method = app
         .post(store())
         .with_session(session.clone())
-        .json(blank_title("cashondelivery"))
+        .json(blank_title(counter::CODE))
         .await
         .status();
     let stripe = app
@@ -239,20 +270,21 @@ async fn the_section_is_validated_as_before(app: Application) -> laravel::Result
             .all(|row| row.2 == "1")
     );
 
-    // Switched off (with another method left on, as the core requires), the rest of the section is
-    // neither required nor saved.
+    // Switched off (with another registered method left on, as the core requires), the rest of the
+    // section is neither required nor saved.
     app.post(store())
         .with_session(session)
         .json(json!({
             "locale": "en",
             "channel": "default",
             "sales": { "payment_methods": {
-                "cashondelivery": { "active": "1", "title": "Cash On Delivery", "sort": "2" },
+                counter::CODE: { "active": "1", "title": "Test counter", "sort": "2" },
                 "stripe": { "active": "0", "title": "", "sort": "" },
             } },
         }))
         .await
-        .assert_redirect();
+        .assert_redirect()
+        .assert_session_missing("error");
     assert_eq!(
         rows("sales.payment_methods.stripe.active").await?,
         vec![(Some("default".to_owned()), None, "0".to_owned())]
@@ -263,6 +295,38 @@ async fn the_section_is_validated_as_before(app: Application) -> laravel::Result
             .iter()
             .all(|row| row.2 == "1"),
         "a field that depends on `active:1` is not saved while it is off"
+    );
+    Ok(())
+}
+
+#[laravel::test(app = enabled)]
+async fn the_only_payment_method_is_not_switched_off(app: Application) -> laravel::Result<()> {
+    let session = admin().await?;
+    save_setting("active", "1").await?;
+
+    // The core keeps one registered method on; a method no package registers here does not count.
+    for others in [
+        json!({}),
+        json!({ "cashondelivery": { "active": "1", "title": "Cash On Delivery", "sort": "2" } }),
+    ] {
+        let mut methods = others;
+        methods["stripe"] = json!({ "active": "0", "title": "", "sort": "" });
+        app.post(store())
+            .with_session(session.clone())
+            .json(json!({ "locale": "en", "channel": "default", "sales": { "payment_methods": methods } }))
+            .await
+            .assert_redirect()
+            .assert_session_present("error");
+
+        let core = core::load().await?;
+        assert!(
+            config::is_truthy(&core.config_data("sales.payment_methods.stripe.active")),
+            "Stripe stays on"
+        );
+    }
+    assert!(
+        rows("sales.payment_methods.cashondelivery.active").await?.is_empty(),
+        "nothing is saved for a method no package registers"
     );
     Ok(())
 }

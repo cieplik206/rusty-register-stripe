@@ -3,14 +3,16 @@
 //! its minimum; with the title, description and logo the admin panel or the plugin gives.
 
 use laravel::testing::prelude::*;
-use rusty_register::models::sales::Order;
+use rusty_register::models::sales::{Order, OrderPayment};
 use rusty_register::payment::gateways;
+use rusty_register_stripe::models::StripePayment;
 use serde_json::{Value, json};
 
+use crate::counter::{self, beside_disabled_stripe, beside_stripe};
 use crate::mock::{STRIPE, TEST_KEY, WEBHOOK_SECRET};
 use crate::support::{
-    Shopper, deliver, disabled, enabled, order_with, product, save_setting, sell_in, session_of, settled, unconfigured,
-    unpaid, with_publishable_key, with_saved_keys, without_key,
+    Shopper, deliver, disabled, enabled, order_with, product, refused_without_an_order, save_setting, sell_in,
+    session_of, settled, unconfigured, unpaid, with_publishable_key, with_saved_keys, without_key,
 };
 
 /// The methods checkout lists for a cart of one product at `price`, with their listings.
@@ -37,15 +39,14 @@ async fn listing<'a>(app: &'a Application, currency: &str, price: &str) -> larav
     ))
 }
 
+/// Stripe is the only payment package installed: while it is not offered, checkout offers no
+/// method at all, and neither Stripe nor a method no package here registers is taken, nor an order
+/// placed.
 async fn offers_nothing(app: &Application, currency: &str, price: &str) -> laravel::Result<()> {
     let (shopper, methods) = listing(app, currency, price).await?;
-    let codes: Vec<&str> = methods.iter().filter_map(|method| method["method"].as_str()).collect();
 
-    assert!(!codes.contains(&"stripe"), "{codes:?}");
-    assert!(codes.contains(&"cashondelivery"), "the core's methods stay: {codes:?}");
-    shopper.choose("stripe", None).await.assert_status(403);
-
-    Ok(())
+    assert!(methods.is_empty(), "the core ships no method of its own: {methods:?}");
+    refused_without_an_order(&shopper, &["stripe", "cashondelivery", counter::CODE, ""]).await
 }
 
 #[laravel::test(app = unconfigured)]
@@ -220,6 +221,80 @@ async fn an_order_the_shop_canceled_is_not_paid_any_more(app: Application) -> la
             .get()
             .await?
             .is_empty()
+    );
+    Ok(())
+}
+
+/// The method the order was placed with.
+async fn method_of(order: &Order) -> laravel::Result<String> {
+    Ok(OrderPayment::query()
+        .filter(OrderPayment::order_id.eq(order.id))
+        .first()
+        .await?
+        .expect("the order's payment")
+        .method)
+}
+
+/// The codes checkout lists, in its order.
+fn codes(methods: &[Value]) -> Vec<&str> {
+    methods.iter().filter_map(|method| method["method"].as_str()).collect()
+}
+
+#[laravel::test(app = beside_disabled_stripe)]
+async fn beside_another_method_only_that_method_is_offered(app: Application) -> laravel::Result<()> {
+    let (shopper, methods) = listing(&app, "USD", "25.00").await?;
+    assert_eq!(codes(&methods), [counter::CODE]);
+    refused_without_an_order(&shopper, &["stripe", "cashondelivery"]).await?;
+
+    // The other method still takes the order, with nothing of Stripe's.
+    shopper.choose(counter::CODE, None).await.assert_ok();
+    let next = shopper.place_order(None).await?;
+    assert!(next.contains("/checkout/onepage/success"), "{next}");
+    let order = Order::query().first().await?.expect("the order is placed");
+    assert_eq!(method_of(&order).await?, counter::CODE);
+    app.assert_database_count("stripe_payments", 0).await;
+    app.assert_database_count("stripe_checkout_sessions", 0).await;
+    Ok(())
+}
+
+#[laravel::test(app = beside_stripe)]
+async fn beside_another_method_both_are_offered_and_stripe_pays_its_own_order(app: Application) -> laravel::Result<()> {
+    let (_, methods) = listing(&app, "USD", "25.00").await?;
+    assert_eq!(codes(&methods), ["stripe", counter::CODE], "by their sort order");
+
+    let product = product(&app, "25.00").await?;
+    let (shopper, page, order, payment) = order_with(&app, &product).await?;
+    let session_id = session_of(shopper.get(&page).await.assert_status(303));
+    let intent = STRIPE.pay(&session_id);
+    deliver(
+        &app,
+        "checkout.session.completed",
+        STRIPE.session(&session_id),
+        WEBHOOK_SECRET,
+    )
+    .await
+    .assert_json_path("status", "order_paid");
+    settled(&order, &payment, &intent).await?;
+
+    // A cart switched from Stripe to the other method pays with the other method.
+    let other = Shopper::new(&app);
+    other.prepare(&product).await?;
+    other.choose("stripe", None).await.assert_ok();
+    other.choose(counter::CODE, None).await.assert_ok();
+    other.place_order(None).await?;
+    let orders = Order::query().order_by(Order::id).get().await?;
+    assert_eq!(orders.len(), 2);
+    let placed = orders.last().expect("the second order");
+    assert_ne!(placed.id, order.id);
+    assert_eq!(method_of(placed).await?, counter::CODE);
+    app.assert_database_count("stripe_payments", 1).await;
+    assert_eq!(
+        StripePayment::query()
+            .filter(StripePayment::order_id.eq(i32::try_from(order.id).unwrap()))
+            .count()
+            .await?,
+        1,
+        "Stripe's only payment is its own order's"
     );
     Ok(())
 }

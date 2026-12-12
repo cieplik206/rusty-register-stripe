@@ -1,4 +1,5 @@
-//! The installed plugin in the host: off by default, then a simple product bought through the
+//! The installed plugin in the host: off by default (and with it every payment method, as the host
+//! installs no other payment package), then a simple product bought through the
 //! storefront's checkout and Stripe Checkout (local double), on the host's migrated PostgreSQL
 //! database.
 
@@ -10,7 +11,6 @@ mod mock;
 mod support;
 
 use laravel::testing::prelude::*;
-use rusty_register::models::sales::Order;
 
 use mock::{STRIPE, WEBHOOK_SECRET};
 use support::{Shopper, deliver, order_with, product, sell_in, session_of, settled, stripe_envs};
@@ -60,19 +60,15 @@ async fn the_installed_plugin_stays_out_of_checkout_until_enabled(app: Applicati
     let product = product(&app, "19.99").await?;
     let shopper = Shopper::new(&app);
 
+    // Stripe is the host's only payment package, and the core ships no method of its own: checkout
+    // offers nothing, takes neither Stripe nor a method no package here registers, and places no
+    // order.
     let listed = shopper.prepare(&product).await?;
-    assert!(!listed.contains(&"stripe".to_owned()), "{listed:?}");
-    shopper.choose("stripe", None).await.assert_status(403);
-
-    shopper.choose("cashondelivery", None).await.assert_ok();
-    let next = shopper.place_order(None).await?;
-    assert!(next.contains("/checkout/onepage/success"), "{next}");
-    let order = Order::query().first().await?.expect("the order is placed");
-    println!(
-        "EVIDENCE scenario=host-disabled order=#{} status={}",
-        order.increment_id,
-        order.status.unwrap_or_default()
-    );
+    assert!(listed.is_empty(), "{listed:?}");
+    support::refused_without_an_order(&shopper, &["stripe", "cashondelivery", "moneytransfer"]).await?;
+    app.assert_database_count("orders", 0).await;
+    app.assert_database_count("stripe_payments", 0).await;
+    println!("EVIDENCE scenario=host-disabled methods={listed:?} orders=0");
 
     Ok(())
 }
