@@ -1,0 +1,63 @@
+{
+    "admin": {
+        "sandbox-info": "Wybiera, które z zapisanych tu wcześniej kluczy są używane (testowe czy produkcyjne), dopóki nie ustawiono STRIPE_SECRET_KEY. Klucz ze środowiska sam określa tryb.",
+        "section": "Stripe",
+        "section-info": "Płatności kartą przez Stripe Checkout. Stripe włącza zmienna STRIPE_ENABLED, a klucze pochodzą ze zmiennych STRIPE_SECRET_KEY i STRIPE_WEBHOOK_SECRET w środowisku sklepu; ten formularz nigdy ich nie pokazuje. Klucze zapisane tu wcześniej działają, dopóki tych zmiennych nie ustawiono."
+    },
+    "app": {
+        "comment": {
+            "canceled-paid": "Stripe potwierdził płatność (:payment) za to zamówienie, które jest anulowane. Zwróć ją w panelu Stripe albo przywróć zamówienie.",
+            "mismatch": "Sesja Stripe Checkout :session nie zgadzała się z tym zamówieniem (:reason), więc nie została przyjęta jako płatność.",
+            "paid": "Opłacone przez Stripe (płatność :payment).",
+            "payment-failed": "Płatność w sesji Stripe Checkout :session nie powiodła się.",
+            "second-payment": "Stripe potwierdził kolejną płatność (:payment) za to zamówienie, które było już opłacone. Zwróć ją w panelu Stripe."
+        },
+        "description": "Płać bezpiecznie kartą kredytową/debetową przez Stripe.",
+        "line-items": {
+            "discount": "Rabat",
+            "rounding": "Zaokrąglenie",
+            "shipping": "Wysyłka",
+            "tax": "Podatek"
+        },
+        "pay": {
+            "amount": "Kwota do zapłaty",
+            "back-to-shop": "Kontynuuj zakupy",
+            "cancelled": "Płatność została anulowana. Zamówienie :order czeka na zapłatę; możesz zapłacić teraz albo później z tej strony.",
+            "cancelled-title": "Płatność anulowana",
+            "check": "Sprawdź płatność",
+            "failed": "Stripe nie mógł rozpocząć płatności. Spróbuj ponownie albo skontaktuj się z nami w sprawie zamówienia :order.",
+            "failed-title": "Nie udało się rozpocząć płatności",
+            "paid-elsewhere": "Sprawdzamy Twoją płatność. Skontaktuj się z nami, jeśli zamówienie :order nie zostanie wkrótce oznaczone jako opłacone.",
+            "pay": "Zapłać przez Stripe",
+            "processing": "Przygotowujemy płatność w Stripe. Ta strona odświeży się sama.",
+            "processing-title": "Przygotowujemy płatność",
+            "title": "Płatność za zamówienie :order",
+            "unavailable": "Płatności Stripe są teraz niedostępne. Skontaktuj się z nami w sprawie zamówienia :order.",
+            "unavailable-title": "Stripe jest niedostępny",
+            "waiting": "Stripe nie potwierdził jeszcze płatności. Ta strona odświeża się sama; zamówienie zostanie opłacone, gdy tylko Stripe potwierdzi płatność.",
+            "waiting-title": "Czekamy na płatność"
+        },
+        "payment": {
+            "description": "Zamówienie :order"
+        },
+        "response": {
+            "cart-changed": "Koszyk zmienił się po rozpoczęciu płatności, więc zamówienie nie zostało złożone. Skontaktuj się z nami w sprawie płatności.",
+            "cart-not-found": "Koszyk nie został znaleziony lub jest nieprawidłowy.",
+            "cart-processed": "Ten koszyk został już przetworzony.",
+            "invalid-session": "Sesja płatności jest nieprawidłowa.",
+            "payment-cancelled": "Płatność została anulowana.",
+            "payment-failed": "Płatność nie powiodła się.",
+            "payment-success": "Płatność została pomyślnie zakończona.",
+            "provide-credentials": "Proszę podać prawidłowe dane uwierzytelniające Stripe.",
+            "session-invalid": "Sesja płatności wygasła lub jest nieprawidłowa.",
+            "session-not-found": "Nie znaleziono sesji płatności.",
+            "verification-failed": "Weryfikacja płatności nie powiodła się."
+        },
+        "title": "Stripe",
+        "webhook": {
+            "dispute-closed": "Spór Stripe :id został zamknięty z wynikiem: :status.",
+            "dispute-opened": "Klient zakwestionował :amount tej płatności w Stripe (:id), z powodu: :reason.",
+            "refund-recorded": "Zarejestrowano zwrot :amount wykonany w Stripe; łącznie w Stripe zwrócono :total."
+        }
+    }
+}

@@ -1,0 +1,52 @@
+[package]
+name = "rusty-register-stripe"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.100"
+description = "Stripe Checkout payments for Rusty Register: one payment per order, signed webhooks, refunds and disputes."
+license = "MIT"
+repository = "https://github.com/cieplik206/rusty-register-stripe"
+documentation = "https://docs.rs/rusty-register-stripe"
+readme = "README.md"
+keywords = ["stripe", "checkout", "payments", "ecommerce", "rusty-register"]
+categories = ["web-programming", "finance"]
+include = [
+    "/Cargo.toml",
+    "/Cargo.lock",
+    "/build.rs",
+    "/README.md",
+    "/LICENSE",
+    "/LICENSE-BAGISTO.md",
+    "/NOTICE.md",
+    "/src/**",
+    "/database/**",
+    "/resources/**",
+    "/public/**",
+    "/examples/**",
+]
+
+[workspace]
+members = ["."]
+exclude = ["host"]
+
+[dependencies]
+# The storefront core with its payment gateway registry (`rusty_register::payment::gateways`).
+rusty-register = { version = "0.1.0", git = "https://github.com/cieplik206/rusty-register.git", branch = "main" }
+laravel-rust = { version = "0.3", default-features = false, features = ["database-postgres"] }
+hex = "0.4"
+hmac = "0.13"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.11"
+thiserror = "2"
+tracing = "0.1"
+
+[dev-dependencies]
+laravel-rust = { version = "0.3", default-features = false, features = ["database-postgres", "minijinja"] }
+tokio = { version = "1", features = ["io-util", "macros", "net", "rt", "rt-multi-thread", "sync", "time"] }
+
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false

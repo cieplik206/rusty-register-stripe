@@ -1,0 +1,16 @@
+{% call(slot_name) component("shop::layouts", {"has-feature": false}, slots=["title"]) %}{% if slot_name == "title" %}{{ title }}{% else %}
+{% if refresh %}<meta http-equiv="refresh" content="4;url={{ refresh }}">{% endif %}
+<div class="container px-15 max-lg:px-8 max-md:px-4">
+    <div class="stripe mx-auto my-10 max-w-xl rounded-xl border border-zinc-200 p-8 text-center max-md:p-5" data-stripe-status="{{ kind }}">
+        <p class="text-sm text-zinc-500">{{ heading }}</p>
+        <h1 class="mt-2 text-2xl font-medium">{{ title }}</h1>
+        <p class="mt-4 text-zinc-500" data-stripe-amount>{{ lang["app.pay.amount"] }}: {{ amount }}</p>
+        <p class="mt-4">{{ text }}</p>
+        <div class="mt-6 flex flex-wrap justify-center gap-4">
+            {% if pay_url %}<a class="primary-button px-8 py-3" href="{{ pay_url }}" data-stripe-pay>{{ lang["app.pay.pay"] }}</a>{% endif %}
+            {% if refresh %}<a class="secondary-button px-8 py-3" href="{{ refresh }}">{{ lang["app.pay.check"] }}</a>{% endif %}
+            <a class="secondary-button px-8 py-3" href="{{ shop_url }}">{{ lang["app.pay.back-to-shop"] }}</a>
+        </div>
+    </div>
+</div>
+{% endif %}{% endcall %}

@@ -1,0 +1,63 @@
+{
+    "admin": {
+        "sandbox-info": "Chooses which of the keys saved here before are used (test or production) while STRIPE_SECRET_KEY is unset. A key from the environment sets the mode by itself.",
+        "section": "Stripe",
+        "section-info": "Accept card payments through Stripe Checkout. Stripe is switched on with STRIPE_ENABLED, and its keys come from STRIPE_SECRET_KEY and STRIPE_WEBHOOK_SECRET in the shop's environment, which this form never shows. Keys saved here before still work while those are unset."
+    },
+    "app": {
+        "comment": {
+            "canceled-paid": "Stripe confirmed a payment (:payment) for this order, which is canceled. Refund it in the Stripe dashboard or reopen the order.",
+            "mismatch": "Stripe Checkout Session :session did not match this order (:reason), so it was not accepted as payment.",
+            "paid": "Paid with Stripe (payment :payment).",
+            "payment-failed": "The payment of Stripe Checkout Session :session failed.",
+            "second-payment": "Stripe confirmed another payment (:payment) for this order, which was already paid. Refund it in the Stripe dashboard."
+        },
+        "description": "Pay securely with your credit/debit card via Stripe.",
+        "line-items": {
+            "discount": "Discount",
+            "rounding": "Rounding",
+            "shipping": "Shipping",
+            "tax": "Tax"
+        },
+        "pay": {
+            "amount": "Amount to pay",
+            "back-to-shop": "Continue shopping",
+            "cancelled": "You cancelled the payment. Your order :order is waiting for it; you can pay now or later from this page.",
+            "cancelled-title": "Payment cancelled",
+            "check": "Check the payment",
+            "failed": "Stripe could not start the payment. Please try again, or contact us about your order :order.",
+            "failed-title": "The payment could not be started",
+            "paid-elsewhere": "Your payment is being checked. Please contact us if your order :order does not show as paid soon.",
+            "pay": "Pay with Stripe",
+            "processing": "We are preparing your payment with Stripe. This page refreshes by itself.",
+            "processing-title": "Preparing your payment",
+            "title": "Payment for order :order",
+            "unavailable": "Payments with Stripe are not available right now. Please contact us about your order :order.",
+            "unavailable-title": "Stripe is unavailable",
+            "waiting": "Stripe has not confirmed your payment yet. This page refreshes by itself; your order is paid as soon as Stripe confirms the payment.",
+            "waiting-title": "Waiting for your payment"
+        },
+        "payment": {
+            "description": "Order :order"
+        },
+        "response": {
+            "cart-changed": "Your cart changed after the payment was started, so no order was placed. Please contact us about your payment.",
+            "cart-not-found": "Cart not found or invalid.",
+            "cart-processed": "This cart has already been processed.",
+            "invalid-session": "Payment session is invalid.",
+            "payment-cancelled": "Payment was cancelled.",
+            "payment-failed": "Payment failed.",
+            "payment-success": "Payment completed successfully.",
+            "provide-credentials": "Please provide valid Stripe credentials.",
+            "session-invalid": "Payment session has expired or is invalid.",
+            "session-not-found": "Payment session not found.",
+            "verification-failed": "Payment verification failed."
+        },
+        "title": "Stripe",
+        "webhook": {
+            "dispute-closed": "Stripe dispute :id closed with the outcome: :status.",
+            "dispute-opened": "The customer disputed :amount of this payment in Stripe (:id), for the reason: :reason.",
+            "refund-recorded": "A refund of :amount made in Stripe was recorded; :total has been refunded in Stripe in all."
+        }
+    }
+}
