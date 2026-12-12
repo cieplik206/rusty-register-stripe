@@ -32,6 +32,7 @@ use laravel::foundation::ServiceProvider;
 use laravel::http::middleware::{PreventRequestForgery, Throttle};
 use laravel::session::StartSession;
 use rusty_register::http::middleware::shop::{cart_buy_now, shop};
+use rusty_register::support::core::config as core_config;
 
 pub use config::StripeConfig;
 pub use gateway::StripeGateway;
@@ -84,6 +85,11 @@ impl ServiceProvider for StripeServiceProvider {
         // The method's section of the admin panel's configuration, which the core no longer
         // declares.
         settings::boot();
+
+        let key = "payment_methods.stripe.title";
+        if core_config::get(key).is_none() {
+            core_config::set(key, "Stripe".into());
+        }
 
         Ok(())
     }

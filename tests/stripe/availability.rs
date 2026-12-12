@@ -50,6 +50,14 @@ async fn offers_nothing(app: &Application, currency: &str, price: &str) -> larav
 }
 
 #[laravel::test(app = unconfigured)]
+async fn reports_can_name_payments_without_a_stored_title(_app: Application) -> laravel::Result<()> {
+    let core = rusty_register::support::core::load().await?;
+    assert_eq!(rusty_register::payment::display_title(&core, "stripe", None), "Stripe");
+    assert!(!rusty_register::payment::is_offline("stripe"));
+    Ok(())
+}
+
+#[laravel::test(app = unconfigured)]
 async fn an_installed_plugin_is_off_by_default(app: Application) -> laravel::Result<()> {
     offers_nothing(&app, "USD", "25.00").await
 }
