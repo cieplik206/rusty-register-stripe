@@ -36,7 +36,10 @@ sed -i.bak "s|^rusty-register-stripe = .*|$plugin|" Cargo.toml && rm Cargo.toml.
 sed -i.bak "s|\.\./\.\./tests/stripe/|$plugin_dir/tests/stripe/|" tests/install.rs && rm tests/install.rs.bak
 
 export RUST_MIN_STACK=16777216
-cargo generate-lockfile
+# Resolve the fresh host against the same core revision as the plugin's tests.
+# Cargo adds the host and the requested plugin source to this copy of the lockfile.
+cp "$plugin_dir/Cargo.lock" Cargo.lock
+cargo tree -i rusty-register --depth 1
 cargo run --locked -- key:generate
 cargo run --locked -- rusty-register:publish
 DATABASE_URL="$DATABASE_URL" cargo run --locked -- migrate --force
